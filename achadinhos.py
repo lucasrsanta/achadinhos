@@ -136,22 +136,34 @@ def ff(*args):
 
 
 def baixar_stock(termos, pasta):
-    """Um clipe vertical gratis do Pexels por tela (licenca permite uso comercial, sem pagar)."""
+    """Um clipe gratis por tela. Pixabay (licenca livre p/ uso comercial) ou Pexels, o que tiver chave.
+    shortcut: Pixabay so tem video deitado; o ffmpeg corta o centro para 9:16. Troque por Pexels se voltar a liberar chaves."""
     import requests
-    cab = {"Authorization": env("PEXELS_API_KEY")}
+    pixabay = os.getenv("PIXABAY_API_KEY")
+    if not pixabay:
+        env("PEXELS_API_KEY")
     clipes, usados = [], set()
     for i, termo in enumerate(termos):
-        r = requests.get("https://api.pexels.com/videos/search", headers=cab, timeout=30,
-                         params={"query": termo, "orientation": "portrait", "size": "medium", "per_page": 8})
-        r.raise_for_status()
-        for v in r.json().get("videos", []):
-            arqs = [f for f in v["video_files"] if f.get("height") and f["height"] >= 1280 and f["width"] < f["height"]]
-            if v["id"] in usados or not arqs:
+        if pixabay:
+            r = requests.get("https://pixabay.com/api/videos/", timeout=30,
+                             params={"key": pixabay, "q": termo[:100], "per_page": 10, "safesearch": "true"})
+            r.raise_for_status()
+            achados = [(v["id"], v["videos"]["medium"]["url"]) for v in r.json().get("hits", [])
+                       if v["videos"]["medium"]["url"]]
+        else:
+            r = requests.get("https://api.pexels.com/videos/search", headers={"Authorization": env("PEXELS_API_KEY")},
+                             timeout=30, params={"query": termo, "orientation": "portrait", "size": "medium", "per_page": 8})
+            r.raise_for_status()
+            achados = [(v["id"], min((f for f in v["video_files"] if f.get("height") and f["height"] >= 1280 and f["width"] < f["height"]),
+                                     key=lambda f: f["height"])["link"])
+                       for v in r.json().get("videos", [])
+                       if any(f.get("height") and f["height"] >= 1280 and f["width"] < f["height"] for f in v["video_files"])]
+        for vid, url in achados:
+            if vid in usados:
                 continue
-            usados.add(v["id"])
-            f = min(arqs, key=lambda f: f["height"])  # menor que ainda e HD: baixa mais rapido
+            usados.add(vid)
             destino = pasta / f"stock{i}.mp4"
-            destino.write_bytes(requests.get(f["link"], timeout=120).content)
+            destino.write_bytes(requests.get(url, timeout=120).content)
             clipes.append(destino)
             break
     return clipes
@@ -164,7 +176,7 @@ def midias_de(p, r, tmp):
                       {".jpg", ".jpeg", ".png", ".webp", ".mp4", ".mov"}) if pasta.exists() else []
     if proprias:
         return proprias
-    if os.getenv("PEXELS_API_KEY"):
+    if os.getenv("PIXABAY_API_KEY") or os.getenv("PEXELS_API_KEY"):
         return baixar_stock(r.get("visuais") or [p["busca"] or p["nome"]], tmp)
     return []
 
@@ -175,7 +187,7 @@ def video(p, r=None):
     tmp = Path(tempfile.mkdtemp())
     midias = midias_de(p, r, tmp)
     if not midias:
-        sys.exit(f"Sem imagens para #{p['id']}: defina PEXELS_API_KEY ou coloque fotos em midia/{p['id']}/")
+        sys.exit(f"Sem imagens para #{p['id']}: defina PIXABAY_API_KEY ou coloque fotos em midia/{p['id']}/")
     audio = narrar(r["narracao"], tmp / "voz.mp3")
     total = max(duracao(audio) + 0.8 if audio else 0, 2.6 * len(textos))
     seg = total / len(textos)
@@ -222,7 +234,7 @@ small{{display:block;color:#666;text-align:center;margin-top:24px}}</style></hea
 <h1>{html.escape(titulo)}</h1>
 <input id="q" placeholder="{'Search # or name' if IDIOMA == 'en' else 'Busque o # ou nome'}" oninput="for(const a of document.querySelectorAll('.item'))a.style.display=a.textContent.toLowerCase().includes(this.value.toLowerCase().replace('#',''))?'':'none'">
 {cards}
-<small>{html.escape(AVISO.replace('#ad ', '').replace('#publi ', ''))}<br>Videos: stock footage from Pexels.</small>
+<small>{html.escape(AVISO.replace('#ad ', '').replace('#publi ', ''))}<br>Videos: stock footage from Pixabay.</small>
 </body></html>""", encoding="utf-8")
     print(f"pagina -> docs/index.html ({len(itens)} produtos)")
 
@@ -275,7 +287,7 @@ def main():
         marcar_postado(p["id"]); pagina()  # a pagina precisa ter o produto antes de o post ir ao ar
         postar(p)
     elif cmd == "proximo":
-        stock = bool(os.getenv("PEXELS_API_KEY"))
+        stock = bool(os.getenv("PIXABAY_API_KEY") or os.getenv("PEXELS_API_KEY"))
         fila = [p for p in ler() if p["status"] == "novo" and (stock or (RAIZ / "midia" / p["id"]).exists())]
         if not fila:
             sys.exit("Nenhum produto 'novo' na fila. Rode 'buscar' ou adicione em produtos.csv.")

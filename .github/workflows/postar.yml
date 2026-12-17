@@ -25,7 +25,7 @@ jobs:
           IDIOMA: ${{ vars.IDIOMA || 'en' }}
           NOME_CANAL: ${{ vars.NOME_CANAL }}
           AMAZON_TAG: ${{ vars.AMAZON_TAG }}
-          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
         run: python achadinhos.py proximo
       - name: Salvar no repositorio
         run: |

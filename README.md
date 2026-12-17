@@ -4,7 +4,7 @@ Um comando pega o próximo produto da lista, escreve o roteiro, monta o Reel (10
 
 ## O que você faz: nada no dia a dia
 - **Produtos e roteiros:** todo domingo uma tarefa agendada do Claude (no seu plano, sem API) pesquisa o que está em alta, adiciona 7 produtos em `produtos.csv` e escreve os roteiros em `roteiros/<id>.json`. O link da página é uma busca na Amazon.ca com a sua tag (`AMAZON_TAG`); a Amazon paga comissão sobre o que a pessoa comprar em 24 h.
-- **Vídeos:** cada Reel é montado com vídeos de banco gratuitos do Pexels (uso comercial permitido), narração e textos. As cenas mostram a situação do dia a dia, não o produto exato, e a legenda avisa isso ("Stock footage, not the actual product"), para não enganar ninguém.
+- **Vídeos:** cada Reel é montado com vídeos de banco gratuitos do Pixabay (uso comercial permitido, sem atribuição), narração e textos. As cenas mostram a situação do dia a dia, não o produto exato, e a legenda avisa isso ("Stock footage, not the actual product"), para não enganar ninguém.
 - **Opcional:** fotos ou clipes seus em `midia/<id>/` substituem o banco de vídeos e costumam vender mais. Um link direto da SiteStripe na coluna `link` substitui o link de busca.
 
 ## Rodar no seu PC (teste)
@@ -19,7 +19,7 @@ Se um produto não tiver `roteiros/<id>.json`, o roteiro sai de um modelo pronto
 ## Deixar 100% automático (GitHub Actions)
 1. Repositório: [lucasrsanta/achadinhos](https://github.com/lucasrsanta/achadinhos), já criado e com o GitHub Pages ligado.
 2. Página link na bio: https://lucasrsanta.github.io/achadinhos
-3. Em **Settings → Secrets and variables → Actions** cadastre os Secrets `IG_USER_ID`, `IG_TOKEN` e `PEXELS_API_KEY` (grátis em pexels.com/api). Em *Variables*, `AMAZON_TAG`, `IDIOMA` (`en` ou `pt`) e `NOME_CANAL`.
+3. Em **Settings → Secrets and variables → Actions** cadastre os Secrets `IG_USER_ID`, `IG_TOKEN` e `PIXABAY_API_KEY` (grátis, em pixabay.com/api/docs depois de entrar na conta). Em *Variables*, `AMAZON_TAG`, `IDIOMA` (`en` ou `pt`) e `NOME_CANAL`.
 4. Pronto: todo dia às 18h (Toronto) ele posta o próximo produto `novo`. O botão **Run workflow** posta na hora.
 
 ## Token do Instagram (uma vez)
