@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Achadinhos: do produto ao Reel publicado, com um comando.
 
-  python achadinhos.py roteiro  <id>   # escreve roteiro + legenda (Claude ou modelo pronto)
+  python achadinhos.py roteiro  <id>   # monta a legenda a partir de roteiros/<id>.json
   python achadinhos.py video    <id>   # monta o video 1080x1920 com narracao e textos
   python achadinhos.py pagina          # gera a pagina "link na bio" (docs/index.html)
   python achadinhos.py postar   <id>   # publica o Reel no Instagram (Graph API)
   python achadinhos.py proximo         # pega o proximo produto 'novo' e faz tudo acima
-  python achadinhos.py buscar [n]      # Claude pesquisa n produtos em alta e adiciona ao CSV
 
-Os produtos ficam em produtos.csv; fotos/clipes de cada produto em midia/<id>/.
+Produtos em produtos.csv e roteiros em roteiros/<id>.json: quem escreve os dois e a tarefa
+semanal do Claude (plano do Claude, sem API). Fotos/clipes proprios, opcionais, em midia/<id>/.
 """
 import asyncio, csv, datetime, html, json, os, shutil, subprocess, sys, tempfile, textwrap, time
 from pathlib import Path
@@ -66,54 +66,15 @@ def produto(pid):
 
 # ---------- 1. roteiro ----------
 def roteiro(p):
+    """Usa roteiros/<id>.json (escrito pela tarefa semanal do Claude); sem ele, um modelo pronto."""
     destino = RAIZ / "saida" / f"{p['id']}.json"
-    if os.getenv("ANTHROPIC_API_KEY") or os.getenv("ANTHROPIC_PROFILE"):
-        r = roteiro_claude(p)
-    else:
-        r = roteiro_modelo(p)
+    pronto = RAIZ / "roteiros" / f"{p['id']}.json"
+    r = json.loads(pronto.read_text(encoding="utf-8")) if pronto.exists() else roteiro_modelo(p)
     stock = "" if (RAIZ / "midia" / p["id"]).exists() else ("🎥 Stock footage, not the actual product.\n" if IDIOMA == "en" else "🎥 Imagens ilustrativas, nao do produto.\n")
     r["legenda"] = f"{r['legenda']}\n\n🔗 Link in bio → #{p['id']}\n{stock}{AVISO}\n{' '.join(r['hashtags'])}"
     destino.write_text(json.dumps(r, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"roteiro -> {destino}")
     return r
-
-
-def roteiro_claude(p):
-    from pydantic import BaseModel
-    import anthropic
-
-    class Roteiro(BaseModel):
-        gancho: str          # 1a frase na tela, max 7 palavras
-        cenas: list[str]     # 3 a 5 frases curtas na tela (max 8 palavras cada)
-        narracao: str        # texto falado, 35-60 palavras
-        legenda: str         # legenda do post, sem hashtags, sem link
-        hashtags: list[str]  # 5 a 8 hashtags
-        visuais: list[str]   # 1 termo de busca de video de banco (ingles) por tela: gancho + cenas
-
-    lingua = "English (Canadian audience)" if IDIOMA == "en" else "Brazilian Portuguese"
-    pedido = f"""Write a short-form video script (Instagram Reels/TikTok, 15-25 s) for a "cool finds" account.
-Language: {lingua}. Product: {p['nome']}. Category: {p['categoria']}. Real benefits: {p['beneficios']}.
-Rules: first line must stop the scroll (problem or surprise). Only claim the benefits given, no invented
-specs, no prices, no "best ever"/medical claims. End by telling viewers the link is in the bio, item #{p['id']}.
-Casual, friendly, honest tone: say what it does, not that it "changes your life". Hashtags start with #.
-The video uses free stock footage, NOT footage of this exact product. So "visuais" must be one English
-stock-video search term per on-screen line (gancho first, then each cena), showing the everyday situation
-or problem (e.g. "scraping ice car windshield", "dark closet"), never a branded product. The script must
-not say "look at this" or imply the footage shows the product."""
-    cliente = anthropic.Anthropic()
-    resp = cliente.beta.messages.parse(
-        model=os.getenv("MODELO", "claude-opus-5-5"),
-        max_tokens=4000,
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",  # se o modelo recusar, a API tenta outro sozinha
-        output_config={"effort": "low"},
-        messages=[{"role": "user", "content": pedido}],
-        output_format=Roteiro,
-    )
-    if resp.stop_reason == "refusal" or resp.parsed_output is None:
-        print("Claude nao gerou o roteiro; usando o modelo pronto.")
-        return roteiro_modelo(p)
-    return resp.parsed_output.model_dump()
 
 
 def roteiro_modelo(p):
@@ -298,49 +259,6 @@ def marcar_postado(pid):
     salvar(linhas)
 
 
-# ---------- 5. buscar produtos ----------
-def buscar(n=7):
-    """Claude pesquisa na web o que esta em alta e adiciona n produtos novos ao CSV."""
-    import re, anthropic
-    linhas = ler()
-    ja = ", ".join(p["nome"] for p in linhas) or "none"
-    pedido = f"""You pick products for a "cool Amazon finds" short-video account aimed at Canada.
-Today is {datetime.date.today()}. Search the web for products trending NOW on TikTok/Instagram and in
-Amazon best-seller roundups, plus what is seasonal in Canada this month. Pick {n} products that are:
-generic (sold by many brands on amazon.ca), under CAD 50, easy to show working in a 15 s phone video,
-and not in this list: {ja}. Avoid: medical/supplement claims, weapons, adult items, branded knock-offs.
-When done, answer with ONLY a JSON array, each item:
-{{"nome": short English product name, "busca": amazon.ca search words (3-6 words),
- "categoria": one word, "beneficios": 3-4 short real benefits separated by ";"}}"""
-    cliente = anthropic.Anthropic()
-    msgs = [{"role": "user", "content": pedido}]
-    extra = {}
-    for _ in range(6):  # pause_turn: a busca na web pede para continuar; reenvia a resposta como esta
-        resp = cliente.messages.create(
-            model=os.getenv("MODELO", "claude-opus-5-5"), max_tokens=16000,
-            output_config={"effort": "medium"},
-            tools=[{"type": "web_search_20260318", "name": "web_search", "max_uses": 8,
-                    "user_location": {"type": "approximate", "country": "CA"}}],
-            messages=msgs, **extra)
-        if getattr(resp, "container", None):
-            extra = {"container": resp.container.id}
-        if resp.stop_reason != "pause_turn":
-            break
-        msgs.append({"role": "assistant", "content": resp.content})
-    texto = "".join(b.text for b in resp.content if b.type == "text")
-    achado = re.search(r"\[.*\]", texto, re.S)
-    if resp.stop_reason == "refusal" or not achado:
-        sys.exit(f"Nao veio a lista de produtos ({resp.stop_reason}).")
-    novos = json.loads(achado.group(0))
-    prox = max([int(p["id"]) for p in linhas if p["id"].isdigit()] or [0]) + 1
-    for i, x in enumerate(novos[:n]):
-        linhas.append({"id": f"{prox + i:03d}", "nome": x["nome"], "busca": x["busca"], "link": "",
-                       "categoria": x.get("categoria", ""), "beneficios": x["beneficios"],
-                       "status": "novo", "postado_em": ""})
-        print(f"+ #{prox + i:03d} {x['nome']}")
-    salvar(linhas)
-
-
 # ---------- comandos ----------
 def main():
     if len(sys.argv) < 2:
@@ -350,8 +268,6 @@ def main():
         roteiro(produto(arg))
     elif cmd == "video":
         video(produto(arg))
-    elif cmd == "buscar":
-        buscar(int(arg or 7))
     elif cmd == "pagina":
         pagina()
     elif cmd == "postar":
