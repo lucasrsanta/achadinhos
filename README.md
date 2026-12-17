@@ -17,9 +17,9 @@ python achadinhos.py pagina          # cria docs/index.html
 Sem `ANTHROPIC_API_KEY` o roteiro sai de um modelo pronto. Com a chave, o Claude escreve um roteiro novo para cada produto (custa centavos por vídeo). Para entrar sem chave: `ant auth login`.
 
 ## Deixar 100% automático (GitHub Actions)
-1. Crie um repositório **público** chamado `achadinhos` e suba esta pasta (o GitHub Pages grátis só funciona em repositório público; os tokens ficam nos Secrets, nunca no código).
-2. Em **Settings → Pages**, escolha *Source: GitHub Actions*.
-3. Em **Settings → Secrets and variables → Actions** cadastre os Secrets `IG_USER_ID`, `IG_TOKEN`, `URL_PUBLICA` (ex.: `https://seu-usuario.github.io/achadinhos`), `PEXELS_API_KEY` (grátis em pexels.com/api) e `ANTHROPIC_API_KEY`. Em *Variables*, `AMAZON_TAG`, `IDIOMA` (`en` ou `pt`) e `NOME_CANAL`. A `ANTHROPIC_API_KEY` é necessária para a busca semanal de produtos (custa centavos por semana).
+1. Repositório: [lucasrsanta/achadinhos](https://github.com/lucasrsanta/achadinhos), já criado e com o GitHub Pages ligado.
+2. Página link na bio: https://lucasrsanta.github.io/achadinhos
+3. Em **Settings → Secrets and variables → Actions** cadastre os Secrets `IG_USER_ID`, `IG_TOKEN`, `PEXELS_API_KEY` (grátis em pexels.com/api) e `ANTHROPIC_API_KEY`. Em *Variables*, `AMAZON_TAG`, `IDIOMA` (`en` ou `pt`) e `NOME_CANAL`. A `ANTHROPIC_API_KEY` é necessária para a busca semanal de produtos (custa centavos por semana).
 4. Pronto: todo dia às 18h (Toronto) ele posta o próximo produto `novo` que tenha mídia. O botão **Run workflow** posta na hora.
 
 ## Token do Instagram (uma vez)

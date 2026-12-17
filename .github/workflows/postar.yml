@@ -39,12 +39,12 @@ jobs:
       - name: Esperar o video ficar publico
         run: |
           for i in $(seq 1 30); do
-            curl -sfI "${{ secrets.URL_PUBLICA }}/videos/${{ steps.prep.outputs.id }}.mp4" && exit 0; sleep 20
+            curl -sfI "${{ vars.URL_PUBLICA || 'https://lucasrsanta.github.io/achadinhos' }}/videos/${{ steps.prep.outputs.id }}.mp4" && exit 0; sleep 20
           done; exit 1
       - name: Publicar no Instagram
         env:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
-          URL_PUBLICA: ${{ secrets.URL_PUBLICA }}
+          URL_PUBLICA: ${{ vars.URL_PUBLICA || 'https://lucasrsanta.github.io/achadinhos' }}
           IDIOMA: ${{ vars.IDIOMA || 'en' }}
         run: python achadinhos.py postar ${{ steps.prep.outputs.id }}
