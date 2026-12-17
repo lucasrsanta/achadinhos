@@ -20,7 +20,7 @@ Sem `ANTHROPIC_API_KEY` o roteiro sai de um modelo pronto. Com a chave, o Claude
 1. Repositório: [lucasrsanta/achadinhos](https://github.com/lucasrsanta/achadinhos), já criado e com o GitHub Pages ligado.
 2. Página link na bio: https://lucasrsanta.github.io/achadinhos
 3. Em **Settings → Secrets and variables → Actions** cadastre os Secrets `IG_USER_ID`, `IG_TOKEN`, `PEXELS_API_KEY` (grátis em pexels.com/api) e `ANTHROPIC_API_KEY`. Em *Variables*, `AMAZON_TAG`, `IDIOMA` (`en` ou `pt`) e `NOME_CANAL`. A `ANTHROPIC_API_KEY` é necessária para a busca semanal de produtos (custa centavos por semana).
-4. Pronto: todo dia às 18h (Toronto) ele posta o próximo produto `novo` que tenha mídia. O botão **Run workflow** posta na hora.
+4. Pronto: todo dia às 18h (Toronto) ele posta o próximo produto `novo`. O botão **Run workflow** posta na hora.
 
 ## Token do Instagram (uma vez)
 1. Mude o Instagram para **conta profissional** (Criador ou Empresa).
