@@ -1,8 +1,4 @@
 name: Post diario
-on:
-  schedule:
-    - cron: "0 23 * * *"   # 23h UTC = 18h em Toronto no inverno. Mude se quiser.
-  workflow_dispatch:        # botao "Run workflow" para postar na hora
 permissions:
   contents: write
   pages: write
@@ -13,37 +9,60 @@ jobs:
     runs-on: ubuntu-latest
     environment: github-pages
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-      - run: pip install -q -r requirements.txt
-      - name: Roteiro + video + pagina
-        id: prep
-        env:
-          SO_PREPARAR: "1"
-          IDIOMA: ${{ vars.IDIOMA || 'en' }}
-          NOME_CANAL: ${{ vars.NOME_CANAL }}
-          AMAZON_TAG: ${{ vars.AMAZON_TAG }}
-          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
-        run: python achadinhos.py proximo
-      - name: Salvar no repositorio
-        run: |
-          git config user.name "achadinhos-bot"
-          git config user.email "achadinhos-bot@users.noreply.github.com"
-          git add -A && git commit -m "post #${{ steps.prep.outputs.id }}" && git push
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: docs }
-      - uses: actions/deploy-pages@v4
-      - name: Esperar o video ficar publico
-        run: |
-          for i in $(seq 1 30); do
-            curl -sfI "${{ vars.URL_PUBLICA || 'https://lucasrsanta.github.io/achadinhos' }}/videos/${{ steps.prep.outputs.id }}.mp4" && exit 0; sleep 20
-          done; exit 1
-      - name: Publicar no Instagram
-        env:
-          IG_USER_ID: ${{ secrets.IG_USER_ID }}
-          IG_TOKEN: ${{ secrets.IG_TOKEN }}
-          URL_PUBLICA: ${{ vars.URL_PUBLICA || 'https://lucasrsanta.github.io/achadinhos' }}
-          IDIOMA: ${{ vars.IDIOMA || 'en' }}
-        run: python achadinhos.py postar ${{ steps.prep.outputs.id }}
+    - name: Checar chaves
+      env:
+        IG_TOKEN: ${{ secrets.IG_TOKEN }}
+        IG_USER_ID: ${{ secrets.IG_USER_ID }}
+        PIXABAY: ${{ secrets.PIXABAY_API_KEY }}
+      run: if [ -z "$IG_TOKEN" ] || [ -z "$IG_USER_ID" ] || [ -z "$PIXABAY" ]; then echo "::notice::Faltam secrets (IG_TOKEN, IG_USER_ID, PIXABAY_API_KEY); nada foi postado."; echo "skip=1" >> "$GITHUB_ENV";
+        fi
+    - uses: actions/checkout@v4
+      if: env.skip != '1'
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+      if: env.skip != '1'
+    - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      if: env.skip != '1'
+    - run: pip install -q -r requirements.txt
+      if: env.skip != '1'
+    - name: Roteiro + video + pagina
+      id: prep
+      env:
+        SO_PREPARAR: '1'
+        IDIOMA: ${{ vars.IDIOMA || 'en' }}
+        NOME_CANAL: ${{ vars.NOME_CANAL }}
+        AMAZON_TAG: ${{ vars.AMAZON_TAG }}
+        PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+      run: python achadinhos.py proximo
+      if: env.skip != '1'
+    - name: Salvar no repositorio
+      run: 'git config user.name "achadinhos-bot"
+
+        git config user.email "achadinhos-bot@users.noreply.github.com"
+
+        git add -A && git commit -m "post #${{ steps.prep.outputs.id }}" && git push
+
+        '
+      if: env.skip != '1'
+    - uses: actions/upload-pages-artifact@v3
+      with:
+        path: docs
+      if: env.skip != '1'
+    - uses: actions/deploy-pages@v4
+      if: env.skip != '1'
+    - name: Esperar o video ficar publico
+      run: "for i in $(seq 1 30); do\n  curl -sfI \"${{ vars.URL_PUBLICA || 'https://lucasrsanta.github.io/achadinhos' }}/videos/${{ steps.prep.outputs.id }}.mp4\" && exit 0; sleep 20\ndone; exit 1\n"
+      if: env.skip != '1'
+    - name: Publicar no Instagram
+      env:
+        IG_USER_ID: ${{ secrets.IG_USER_ID }}
+        IG_TOKEN: ${{ secrets.IG_TOKEN }}
+        URL_PUBLICA: ${{ vars.URL_PUBLICA || 'https://lucasrsanta.github.io/achadinhos' }}
+        IDIOMA: ${{ vars.IDIOMA || 'en' }}
+      run: python achadinhos.py postar ${{ steps.prep.outputs.id }}
+      if: env.skip != '1'
+'on':
+  schedule:
+  - cron: 0 23 * * *
+  workflow_dispatch: null
